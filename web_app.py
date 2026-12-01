@@ -1,7 +1,8 @@
 import streamlit as st
 import random
 import data
-
+from gtts import gTTS
+import io
 # 设置网页标题和图标
 st.set_page_config(page_title="千字文小课堂", page_icon="📖", layout="centered")
 
@@ -28,22 +29,38 @@ if "quiz_correct" not in st.session_state:
 
 # ================= 学习模式 =================
 if st.session_state.mode == "learn":
-    # 显示当前句子
+    # 显示当前句子（带拼音）
+    if hasattr(data, 'PINYIN') and st.session_state.index < len(data.PINYIN):
+        st.markdown(
+            f'<div style="text-align: center; color: #888; font-size: 24px; margin-bottom: -20px;">{data.PINYIN[st.session_state.index]}</div>',
+            unsafe_allow_html=True)
+
     st.markdown(f'<div class="big-font">{data.TEXT[st.session_state.index]}</div>', unsafe_allow_html=True)
     st.write("")  # 空行
 
-    # 按钮区域
-    col1, col2, col3 = st.columns(3)
+    # 按钮区域（加入了朗读按钮）
+    col1, col2, col3, col4 = st.columns(4)
     with col1:
+        if st.button("🔊 朗读"):
+            # 获取当前的汉字
+            text_to_read = data.TEXT[st.session_state.index]
+            # 生成语音
+            tts = gTTS(text=text_to_read, lang='zh-cn')
+            # 保存到内存中
+            audio_bytes = io.BytesIO()
+            tts.write_to_fp(audio_bytes)
+            # 播放
+            st.audio(audio_bytes, format='audio/mp3', autoplay=True)
+    with col2:
         if st.button("👀 看释义"):
             note = data.NOTES[st.session_state.index]
             st.markdown(f'<div class="note-font">{note}</div>', unsafe_allow_html=True)
-    with col2:
+    with col3:
         if st.button("⬅️ 上一句"):
             if st.session_state.index > 0:
                 st.session_state.index -= 1
                 st.rerun()
-    with col3:
+    with col4:
         if st.button("下一句 ➡️"):
             if st.session_state.index < len(data.TEXT) - 1:
                 st.session_state.index += 1
@@ -94,9 +111,8 @@ elif st.session_state.mode == "quiz":
                 else:
                     st.error(f"❌ 错啦，正确答案是：{st.session_state.quiz_correct}")
 
-                # 清空选项，这样刚才的按钮就会消失
+                # 清空选项，这样、刚才的按钮就会消失
                 st.session_state.quiz_options = []
-
 
     st.divider()
     if st.button("➡️ 下一题", type="primary"):
